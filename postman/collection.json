@@ -1,0 +1,676 @@
+{
+  "info": {
+    "_postman_id": "crystalsforyou-backend-v2",
+    "name": "CrystalsForYou",
+    "description": "Category-wise complete Postman API collection for crystalsforyou.in backend.\n\n### Folders Included:\n1. **Health & System**\n2. **Auth Module** (Register, Login, Refresh, Logout, Password Reset)\n3. **Users & Profile** (Get/Update Profile, Address Management)\n4. **Categories** (Public List, Admin CRUD)\n5. **Products Catalog** (Public Search/Filter, Admin CRUD, Image Upload, Stock Log)\n6. **Coupons & Discounts** (Apply validation, Admin Coupon CRUD)\n7. **Orders & Checkout** (Create Order, My Orders, Admin Order Status Machine)\n8. **Payments (Razorpay)** (Order Create, Signature Verify, Webhook)\n9. **Reviews & Moderation** (Delivered Order Review Gating, Admin Approve/Delete)\n10. **Admin Dashboard** (Revenue Summary, Low Stock Alerts)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & System",
+      "item": [
+        {
+          "name": "GET /health (Liveness Check)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/health" },
+            "description": "Returns HTTP 200 OK if server process is running."
+          }
+        },
+        {
+          "name": "GET /ready (Readiness Check)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/ready" },
+            "description": "Returns HTTP 200 OK if MongoDB database connection is active."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth Module",
+      "item": [
+        {
+          "name": "POST /auth/register (Customer Signup)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.environment.set('accessToken', data.accessToken);",
+                  "  console.log('Saved accessToken to environment');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/register" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Moksh Desai\",\n  \"email\": \"customer@crystalsforyou.in\",\n  \"password\": \"CustomerPass123\",\n  \"phone\": \"9876543210\"\n}"
+            },
+            "description": "Registers a new customer account. Returns 15m access JWT and sets HttpOnly refresh cookie."
+          }
+        },
+        {
+          "name": "POST /auth/login (Customer / Admin Login)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.environment.set('accessToken', data.accessToken);",
+                  "  if (data.user.role === 'admin' || data.user.role === 'staff') {",
+                  "    pm.environment.set('adminToken', data.accessToken);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@crystalsforyou.in\",\n  \"password\": \"CustomerPass123\"\n}"
+            },
+            "description": "Authenticates user. Account locks after 5 consecutive failed attempts."
+          }
+        },
+        {
+          "name": "POST /auth/refresh (Rotate Access Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.environment.set('accessToken', pm.response.json().data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/refresh" },
+            "description": "Uses HttpOnly refresh token cookie to generate a new 15-minute access token."
+          }
+        },
+        {
+          "name": "POST /auth/logout (Revoke Session)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/logout" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "description": "Clears refresh cookie and clears server-side refresh token hash."
+          }
+        },
+        {
+          "name": "POST /auth/forgot-password (Request Reset Link)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/forgot-password" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@crystalsforyou.in\"\n}"
+            },
+            "description": "Sends password reset email via SMTP. Always returns success to prevent email enumeration."
+          }
+        },
+        {
+          "name": "POST /auth/reset-password (Consume Token)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/reset-password" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"<reset_token_from_email>\",\n  \"password\": \"NewSecurePass123\"\n}"
+            },
+            "description": "Resets user password using the token sent to email."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Users & Profile",
+      "item": [
+        {
+          "name": "GET /users/me (Current Profile)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/users/me" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "description": "Returns current logged in user profile and address list."
+          }
+        },
+        {
+          "name": "PATCH /users/me (Update Profile)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/api/v1/users/me" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Moksh Desai (Updated)\",\n  \"phone\": \"9988776655\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /users/me/addresses (Add Address)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const addrs = pm.response.json().data;",
+                  "  if (addrs.length > 0) pm.environment.set('addressId', addrs[addrs.length - 1]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/users/me/addresses" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Home\",\n  \"line1\": \"101, Crystals Tower, MG Road\",\n  \"line2\": \"Near Diamond Hub\",\n  \"city\": \"Mumbai\",\n  \"state\": \"Maharashtra\",\n  \"pincode\": \"400001\",\n  \"country\": \"India\",\n  \"isDefault\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /users/me/addresses/:id (Update Address)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/api/v1/users/me/addresses/{{addressId}}" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"line1\": \"102, Crystals Tower, MG Road\",\n  \"pincode\": \"400002\"\n}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /users/me/addresses/:id (Delete Address)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/v1/users/me/addresses/{{addressId}}" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Categories",
+      "item": [
+        {
+          "name": "GET /categories (Public List)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/categories" },
+            "description": "Lists active store categories sorted by sortOrder."
+          }
+        },
+        {
+          "name": "POST /admin/categories (Admin Create)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.environment.set('categoryId', pm.response.json().data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/categories" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Healing Crystals\",\n  \"description\": \"Natural healing stones and energy crystals\",\n  \"isActive\": true,\n  \"sortOrder\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /admin/categories/:id (Admin Update)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/categories/{{categoryId}}" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated description for healing crystals\",\n  \"sortOrder\": 2\n}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /admin/categories/:id (Admin Delete)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/categories/{{categoryId}}" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "description": "Soft deletes category. Returns HTTP 409 Conflict if active products reference it."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Products Catalog",
+      "item": [
+        {
+          "name": "GET /products (Public Catalog with Filters)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products?page=1&limit=20&sort=newest",
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "sort", "value": "newest" },
+                { "key": "category", "value": "", "disabled": true },
+                { "key": "search", "value": "Amethyst", "disabled": true },
+                { "key": "minPrice", "value": "50000", "disabled": true },
+                { "key": "maxPrice", "value": "200000", "disabled": true },
+                { "key": "featured", "value": "true", "disabled": true }
+              ]
+            },
+            "description": "Paginated list of published products with text search, category, price range, and sort options."
+          }
+        },
+        {
+          "name": "GET /products/:slug (Public Product Detail)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/products/{{productSlug}}" }
+          }
+        },
+        {
+          "name": "POST /admin/products (Staff/Admin Create)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const p = pm.response.json().data;",
+                  "  pm.environment.set('productId', p._id);",
+                  "  pm.environment.set('productSlug', p.slug);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/products" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Raw Pyrite Fools Gold Cluster\",\n  \"description\": \"Natural raw Pyrite cluster known as Fools Gold for wealth, prosperity, and abundance.\",\n  \"shortDescription\": \"Pyrite cluster for wealth & abundance\",\n  \"categoryIds\": [\"{{categoryId}}\"],\n  \"sku\": \"PYR-CLS-001\",\n  \"price\": 179900,\n  \"discountPrice\": 129900,\n  \"stock\": 25,\n  \"lowStockThreshold\": 5,\n  \"tags\": [\"pyrite\", \"wealth\", \"abundance\", \"raw crystal\"],\n  \"attributes\": {\n    \"material\": \"Pyrite\",\n    \"stoneType\": \"Cluster\",\n    \"chakra\": \"Solar Plexus\",\n    \"weight\": \"250g\"\n  },\n  \"isActive\": true,\n  \"isFeatured\": true\n}"
+            },
+            "description": "Creates product. Note: prices are in paise integers (₹1,799.00 = 179900 paise)."
+          }
+        },
+        {
+          "name": "PATCH /admin/products/:id (Staff/Admin Update)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/products/{{productId}}" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 189900,\n  \"discountPrice\": 139900,\n  \"stock\": 30\n}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /admin/products/:id/stock (Stock Adjustment Log)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/products/{{productId}}/stock" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adjustment\": 10,\n  \"reason\": \"New shipment received from supplier\"\n}"
+            },
+            "description": "Adjusts stock up or down and appends an immutable entry to the inventory audit log."
+          }
+        },
+        {
+          "name": "DELETE /admin/products/:id (Admin Soft Delete)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/products/{{productId}}" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Coupons & Discounts",
+      "item": [
+        {
+          "name": "POST /coupons/apply (Customer Validate Coupon)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/coupons/apply" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"WELCOME10\",\n  \"cartItems\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1,\n      \"unitPrice\": 129900\n    }\n  ],\n  \"cartSubtotal\": 129900\n}"
+            },
+            "description": "7-step validation (active, dates, min order, usage limits, per-user limits, scoping). Prices re-verified server-side from DB."
+          }
+        },
+        {
+          "name": "POST /admin/coupons (Staff/Admin Create Coupon)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/coupons" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"WELCOME10\",\n  \"type\": \"percentage\",\n  \"value\": 10,\n  \"minOrderValue\": 50000,\n  \"maxDiscountAmount\": 20000,\n  \"usageLimit\": 100,\n  \"usageLimitPerUser\": 1,\n  \"isActive\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /admin/coupons (Staff/Admin List Coupons)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/coupons?page=1&limit=20" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }]
+          }
+        },
+        {
+          "name": "PATCH /admin/coupons/:id (Staff/Admin Update Coupon)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/coupons/{{couponId}}" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /admin/coupons/:id (Admin Delete Coupon)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/coupons/{{couponId}}" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Orders & Checkout",
+      "item": [
+        {
+          "name": "POST /orders (Customer Create Order)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.environment.set('orderId', pm.response.json().data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/orders" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"shippingAddress\": {\n    \"line1\": \"101, Crystals Tower, MG Road\",\n    \"city\": \"Mumbai\",\n    \"state\": \"Maharashtra\",\n    \"pincode\": \"400001\",\n    \"country\": \"India\"\n  },\n  \"couponCode\": \"WELCOME10\"\n}"
+            },
+            "description": "Creates order with status pending. Re-evaluates item prices & stock from database."
+          }
+        },
+        {
+          "name": "GET /orders/my (Customer Own Orders)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/orders/my?page=1&limit=10" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }]
+          }
+        },
+        {
+          "name": "GET /orders/:id (Customer / Staff Order Detail)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }]
+          }
+        },
+        {
+          "name": "GET /admin/orders (Staff/Admin List All Orders)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/orders?page=1&limit=20",
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "status", "value": "pending", "disabled": true },
+                { "key": "paymentStatus", "value": "paid", "disabled": true }
+              ]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }]
+          }
+        },
+        {
+          "name": "PATCH /admin/orders/:id/status (Staff/Admin Transition Status)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/status" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"shipped\",\n  \"courierName\": \"BlueDart\",\n  \"trackingNumber\": \"BD123456789IN\",\n  \"note\": \"Dispatched via priority courier\"\n}"
+            },
+            "description": "Transitions order state: pending -> confirmed -> processing -> shipped -> delivered."
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Payments (Razorpay)",
+      "item": [
+        {
+          "name": "POST /payments/razorpay/order (Customer Init Payment)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.environment.set('razorpayOrderId', pm.response.json().data.razorpayOrderId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/payments/razorpay/order" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\"\n}"
+            },
+            "description": "Generates a Razorpay order ID for the checkout widget."
+          }
+        },
+        {
+          "name": "POST /payments/razorpay/verify (Customer Callback Verify)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/payments/razorpay/verify" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpayOrderId\": \"{{razorpayOrderId}}\",\n  \"razorpayPaymentId\": \"pay_test_123456\",\n  \"razorpaySignature\": \"sample_signature_hash\"\n}"
+            },
+            "description": "Client-side callback signature check for fast UI response."
+          }
+        },
+        {
+          "name": "POST /payments/razorpay/webhook (Signed Source of Truth Webhook)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/payments/razorpay/webhook" },
+            "header": [
+              { "key": "X-Razorpay-Signature", "value": "sample_raw_hmac_signature" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_test_123456\",\n        \"order_id\": \"{{razorpayOrderId}}\",\n        \"status\": \"captured\"\n      }\n    }\n  }\n}"
+            },
+            "description": "Authoritative webhook: verifies signature against raw body, decrements stock atomically, and marks order confirmed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Reviews & Moderation",
+      "item": [
+        {
+          "name": "GET /products/:productId/reviews (Public Reviews)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/products/{{productId}}/reviews?page=1&limit=10" },
+            "description": "Lists approved public reviews for a product."
+          }
+        },
+        {
+          "name": "POST /products/:productId/reviews (Customer Submit Review)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/products/{{productId}}/reviews" },
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"rating\": 5,\n  \"comment\": \"Amazing authentic Pyrite crystal! Very powerful energy and high quality cluster.\"\n}"
+            },
+            "description": "Gated by delivered order proof of purchase. Requires admin approval before display."
+          }
+        },
+        {
+          "name": "PATCH /admin/reviews/:id/approve (Staff/Admin Approve)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/reviews/{{reviewId}}/approve" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }]
+          }
+        },
+        {
+          "name": "DELETE /admin/reviews/:id (Staff/Admin Moderate Delete)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/reviews/{{reviewId}}" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Admin Dashboard",
+      "item": [
+        {
+          "name": "GET /admin/dashboard/summary (Revenue & Order Stats)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/dashboard/summary" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "description": "Returns today/week/month revenue totals, order counts, pending order count, and low stock alert count."
+          }
+        },
+        {
+          "name": "GET /admin/dashboard/low-stock (Low Stock Alert List)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/dashboard/low-stock?page=1&limit=20" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "description": "Lists all active products where stock is less than or equal to lowStockThreshold."
+          }
+        }
+      ]
+    }
+  ]
+}
