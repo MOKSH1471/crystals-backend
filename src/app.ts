@@ -49,7 +49,7 @@ app.get('/ready', async (_req: Request, res: Response) => {
 app.use(helmet());
 
 // ── 2. CORS — explicit origin allowlist only, never '*' with credentials ──────
-const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim());
+const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim().replace(/\/+$/, ''));
 app.use(
   cors({
     origin: (origin, callback) => {
