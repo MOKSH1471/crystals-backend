@@ -42,7 +42,7 @@ export async function refreshHandler(req: Request, res: Response, next: NextFunc
     if (!token) {
       res.status(401).json({
         success: false,
-        error: { code: 'REFRESH_TOKEN_INVALID', message: 'No refresh token provided' },
+        error: { code: 'REFRESH_TOKEN_INVALID', message: 'You need to log in first' },
       });
       return;
     }
@@ -64,7 +64,12 @@ export async function logoutHandler(req: Request, res: Response, next: NextFunct
     if (req.user) {
       await authService.logout(req.user._id);
     }
-    res.clearCookie(AUTH_COOKIE_NAME, { path: '/' });
+    res.clearCookie(AUTH_COOKIE_NAME, {
+      path: '/',
+      httpOnly: true,
+      secure: REFRESH_COOKIE_OPTIONS.secure,
+      sameSite: REFRESH_COOKIE_OPTIONS.sameSite,
+    });
     sendSuccess(res, { message: 'Logged out successfully' });
   } catch (err) {
     next(err);

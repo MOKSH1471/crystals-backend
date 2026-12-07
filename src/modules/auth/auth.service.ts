@@ -15,7 +15,7 @@ const RESET_TOKEN_EXPIRES_MS = 60 * 60 * 1000; // 1 hour
 const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: env.NODE_ENV === 'production',
-  sameSite: 'lax' as const, // 'strict' blocks cross-port requests (e.g. :5174 admin → :5000 backend)
+  sameSite: env.NODE_ENV === 'production' ? ('none' as const) : ('lax' as const),
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
   path: '/',
 };
